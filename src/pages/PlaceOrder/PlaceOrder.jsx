@@ -1,14 +1,20 @@
 import React, { useContext, useState } from "react";
 import "./PlaceOrder.css";
-import { assets } from "../../assets/assets";
 import { StoreContext } from "../../context/StoreContext";
-import { calculateCartTotal } from "../../util/CartUtil";
-import axios from "axios";
-import { RAZORPAY_KEY, API_BASE_URL } from "../../util/contants";
+import { RAZORPAY_KEY } from "../../util/contants";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-
-const authHeader = (token) => ({ Authorization: `Bearer ${token}` });
+import { clearCart } from "../../components/service/cartService";
+import {
+  createOrder,
+  deleteOrder,
+  verifyOrderPayment,
+} from "../../components/service/orderService";
+import ValidatedField from "../../components/common/ValidatedField";
+import { useCartSummary } from "../../hooks/useCartSummary";
+import { useFormState } from "../../hooks/useFormState";
+import { formatCurrency } from "../../util/format";
+import { handleImageError } from "../../util/foodImage";
 
 const INDIAN_STATES = [
   "Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh",
@@ -20,21 +26,14 @@ const INDIAN_STATES = [
 ];
 
 const PlaceOrder = () => {
-  const { foodList, quantities, setQuantities, token } = useContext(StoreContext);
+  const { setQuantities, token } = useContext(StoreContext);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState({});
-  const [data, setData] = useState({
+  const { data, errors, setErrors, onChange } = useFormState({
     firstName: "", lastName: "", email: "",
     phoneNumber: "", address: "", state: "", city: "", zip: "",
   });
-
-  const onChange = (e) => {
-    const { name, value } = e.target;
-    setData(prev => ({ ...prev, [name]: value }));
-    // Clear error on change
-    if (errors[name]) setErrors(prev => ({ ...prev, [name]: "" }));
-  };
+  const { cartItems, quantities, subtotal, shipping, tax, total } = useCartSummary();
 
   const validate = () => {
     const e = {};
@@ -79,17 +78,14 @@ const PlaceOrder = () => {
     };
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/orders/create`, orderData, {
-        headers: authHeader(token),
-      });
+      const response = await createOrder(orderData, token);
       if (response.status === 201 && response.data.razorpayOrderId) {
         initiateRazorPayment(response.data);
       } else {
         toast.error("Unable to place order. Please try again.");
       }
-    } catch (error) {
+    } catch {
       toast.error("Unable to place order. Please try again.");
-      console.error(error);
     } finally {
       setLoading(false);
     }
@@ -113,7 +109,7 @@ const PlaceOrder = () => {
       modal: {
         ondismiss: async () => {
           toast.error("Payment cancelled.");
-          await deleteOrder(order.id);
+          await cancelOrder(order.id);
         },
       },
     };
@@ -123,14 +119,13 @@ const PlaceOrder = () => {
 
   const verifyPayment = async (razorpayResponse) => {
     try {
-      const response = await axios.post(
-        `${API_BASE_URL}/orders/verify`,
+      const response = await verifyOrderPayment(
         {
           razorpay_payment_id: razorpayResponse.razorpay_payment_id,
           razorpay_order_id:   razorpayResponse.razorpay_order_id,
           razorpay_signature:  razorpayResponse.razorpay_signature,
         },
-        { headers: authHeader(token) }
+        token
       );
       if (response.status === 200) {
         toast.success("🎉 Payment Successful! Your order is confirmed.");
@@ -139,46 +134,23 @@ const PlaceOrder = () => {
       } else {
         toast.error("Payment verification failed.");
       }
-    } catch (error) {
+    } catch {
       toast.error("Payment failed. Please try again.");
-      console.error(error);
     }
   };
 
-  const deleteOrder = async (orderId) => {
+  const cancelOrder = async (orderId) => {
     try {
-      await axios.delete(`${API_BASE_URL}/orders/${orderId}`, { headers: authHeader(token) });
-    } catch (e) { console.error(e); }
+      await deleteOrder(orderId, token);
+    } catch { /* order cleanup failure is non-fatal */ }
   };
 
   const clearCartOnServer = async () => {
     try {
-      await axios.delete(`${API_BASE_URL}/cart`, { headers: authHeader(token) });
+      await clearCart(token);
       setQuantities({});
-    } catch (e) { console.error(e); }
+    } catch { /* cart is cleared server-side on the next order anyway */ }
   };
-
-  const cartItems = foodList.filter(food => quantities[food.id] > 0);
-  const { subtotal, shipping, tax, total } = calculateCartTotal(cartItems, quantities);
-
-  const Field = ({ label, name, type = "text", placeholder, required, children }) => (
-    <div className="mb-3">
-      <label className="form-label">
-        {label} {required && <span className="text-danger">*</span>}
-      </label>
-      {children || (
-        <input
-          type={type}
-          className={`form-control ${errors[name] ? "is-invalid" : data[name] ? "is-valid" : ""}`}
-          placeholder={placeholder}
-          name={name}
-          value={data[name]}
-          onChange={onChange}
-        />
-      )}
-      {errors[name] && <div className="invalid-feedback">{errors[name]}</div>}
-    </div>
-  );
 
   return (
     <div className="checkout-wrapper">
@@ -202,128 +174,83 @@ const PlaceOrder = () => {
 
             <form onSubmit={onSubmit} noValidate>
               <div className="row g-3">
-                {/* Name */}
-                <div className="col-sm-6">
-                  <label className="form-label">First Name <span className="text-danger">*</span></label>
-                  <input
-                    type="text"
-                    className={`form-control ${errors.firstName ? "is-invalid" : data.firstName ? "is-valid" : ""}`}
-                    placeholder="John"
-                    name="firstName"
-                    value={data.firstName}
-                    onChange={onChange}
-                  />
-                  {errors.firstName && <div className="invalid-feedback">{errors.firstName}</div>}
-                </div>
-
-                <div className="col-sm-6">
-                  <label className="form-label">Last Name <span className="text-danger">*</span></label>
-                  <input
-                    type="text"
-                    className={`form-control ${errors.lastName ? "is-invalid" : data.lastName ? "is-valid" : ""}`}
-                    placeholder="Doe"
-                    name="lastName"
-                    value={data.lastName}
-                    onChange={onChange}
-                  />
-                  {errors.lastName && <div className="invalid-feedback">{errors.lastName}</div>}
-                </div>
-
-                {/* Email */}
-                <div className="col-12">
-                  <label className="form-label">Email Address <span className="text-danger">*</span></label>
-                  <div className="input-group">
-                    <span className="input-group-text"><i className="bi bi-envelope"></i></span>
-                    <input
-                      type="email"
-                      className={`form-control ${errors.email ? "is-invalid" : data.email ? "is-valid" : ""}`}
-                      placeholder="you@example.com"
-                      name="email"
-                      value={data.email}
-                      onChange={onChange}
-                    />
-                    {errors.email && <div className="invalid-feedback">{errors.email}</div>}
-                  </div>
-                </div>
-
-                {/* Phone */}
-                <div className="col-12">
-                  <label className="form-label">Phone Number <span className="text-danger">*</span></label>
-                  <div className="input-group">
-                    <span className="input-group-text"><i className="bi bi-telephone"></i></span>
-                    <input
-                      type="tel"
-                      className={`form-control ${errors.phoneNumber ? "is-invalid" : data.phoneNumber ? "is-valid" : ""}`}
-                      placeholder="9876543210"
-                      name="phoneNumber"
-                      value={data.phoneNumber}
-                      onChange={onChange}
-                      maxLength={10}
-                    />
-                    {errors.phoneNumber && <div className="invalid-feedback">{errors.phoneNumber}</div>}
-                  </div>
-                </div>
-
-                {/* Address */}
-                <div className="col-12">
-                  <label className="form-label">Street Address <span className="text-danger">*</span></label>
-                  <div className="input-group">
-                    <span className="input-group-text"><i className="bi bi-geo-alt"></i></span>
-                    <input
-                      type="text"
-                      className={`form-control ${errors.address ? "is-invalid" : data.address ? "is-valid" : ""}`}
-                      placeholder="House no., Street, Area"
-                      name="address"
-                      value={data.address}
-                      onChange={onChange}
-                    />
-                    {errors.address && <div className="invalid-feedback">{errors.address}</div>}
-                  </div>
-                </div>
-
-                {/* State */}
-                <div className="col-md-5">
-                  <label className="form-label">State <span className="text-danger">*</span></label>
-                  <select
-                    className={`form-select ${errors.state ? "is-invalid" : data.state ? "is-valid" : ""}`}
-                    name="state"
-                    value={data.state}
-                    onChange={onChange}
-                  >
-                    <option value="">Select state...</option>
-                    {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                  {errors.state && <div className="invalid-feedback">{errors.state}</div>}
-                </div>
-
-                {/* City */}
-                <div className="col-md-4">
-                  <label className="form-label">City <span className="text-danger">*</span></label>
-                  <input
-                    type="text"
-                    className={`form-control ${errors.city ? "is-invalid" : data.city ? "is-valid" : ""}`}
-                    placeholder="Mumbai"
-                    name="city"
-                    value={data.city}
-                    onChange={onChange}
-                  />
-                  {errors.city && <div className="invalid-feedback">{errors.city}</div>}
-                </div>
-
-                {/* ZIP */}
-                <div className="col-md-3">
-                  <label className="form-label">ZIP Code <span className="text-danger">*</span></label>
-                  <input
-                    type="text"
-                    className={`form-control ${errors.zip ? "is-invalid" : data.zip ? "is-valid" : ""}`}
-                    placeholder="400001"
-                    name="zip"
-                    value={data.zip}
-                    onChange={onChange}
-                    maxLength={6}
-                  />
-                  {errors.zip && <div className="invalid-feedback">{errors.zip}</div>}
-                </div>
+                <ValidatedField
+                  label="First Name"
+                  name="firstName"
+                  placeholder="John"
+                  columnClass="col-sm-6"
+                  value={data.firstName}
+                  error={errors.firstName}
+                  onChange={onChange}
+                />
+                <ValidatedField
+                  label="Last Name"
+                  name="lastName"
+                  placeholder="Doe"
+                  columnClass="col-sm-6"
+                  value={data.lastName}
+                  error={errors.lastName}
+                  onChange={onChange}
+                />
+                <ValidatedField
+                  label="Email Address"
+                  name="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  icon="bi-envelope"
+                  value={data.email}
+                  error={errors.email}
+                  onChange={onChange}
+                />
+                <ValidatedField
+                  label="Phone Number"
+                  name="phoneNumber"
+                  type="tel"
+                  placeholder="9876543210"
+                  icon="bi-telephone"
+                  maxLength={10}
+                  value={data.phoneNumber}
+                  error={errors.phoneNumber}
+                  onChange={onChange}
+                />
+                <ValidatedField
+                  label="Street Address"
+                  name="address"
+                  placeholder="House no., Street, Area"
+                  icon="bi-geo-alt"
+                  value={data.address}
+                  error={errors.address}
+                  onChange={onChange}
+                />
+                <ValidatedField
+                  label="State"
+                  name="state"
+                  placeholder="Select state..."
+                  options={INDIAN_STATES}
+                  columnClass="col-md-5"
+                  value={data.state}
+                  error={errors.state}
+                  onChange={onChange}
+                />
+                <ValidatedField
+                  label="City"
+                  name="city"
+                  placeholder="Mumbai"
+                  columnClass="col-md-4"
+                  value={data.city}
+                  error={errors.city}
+                  onChange={onChange}
+                />
+                <ValidatedField
+                  label="ZIP Code"
+                  name="zip"
+                  placeholder="400001"
+                  columnClass="col-md-3"
+                  maxLength={6}
+                  value={data.zip}
+                  error={errors.zip}
+                  onChange={onChange}
+                />
               </div>
 
               <hr className="my-4" />
@@ -348,7 +275,7 @@ const PlaceOrder = () => {
                 {loading ? (
                   <><span className="spinner-border spinner-border-sm me-2"></span>Processing...</>
                 ) : (
-                  <><i className="bi bi-lock-fill me-2"></i>Pay ₹{total.toFixed(2)} Securely</>
+                  <><i className="bi bi-lock-fill me-2"></i>Pay {formatCurrency(total)} Securely</>
                 )}
               </button>
             </form>
@@ -373,7 +300,7 @@ const PlaceOrder = () => {
                     src={item.imageUrl}
                     alt={item.name}
                     className="order-item-img"
-                    onError={e => { e.target.src = "https://placehold.co/44x44/ff6b35/white?text=F"; }}
+                    onError={handleImageError("44x44", "F")}
                   />
                   <div className="flex-grow-1">
                     <div className="fw-semibold small">{item.name}</div>
@@ -381,7 +308,7 @@ const PlaceOrder = () => {
                       ₹{item.price} × {quantities[item.id]}
                     </div>
                   </div>
-                  <div className="fw-bold small">₹{(item.price * quantities[item.id]).toFixed(2)}</div>
+                  <div className="fw-bold small">{formatCurrency(item.price * quantities[item.id])}</div>
                 </div>
               ))}
             </div>
@@ -390,22 +317,22 @@ const PlaceOrder = () => {
 
             <div className="d-flex justify-content-between small mb-2">
               <span className="text-muted">Subtotal</span>
-              <span>₹{subtotal.toFixed(2)}</span>
+              <span>{formatCurrency(subtotal)}</span>
             </div>
             <div className="d-flex justify-content-between small mb-2">
               <span className="text-muted">Delivery fee</span>
-              <span className="text-success">₹{shipping.toFixed(2)}</span>
+              <span className="text-success">{formatCurrency(shipping)}</span>
             </div>
             <div className="d-flex justify-content-between small mb-3">
               <span className="text-muted">Tax (10%)</span>
-              <span>₹{tax.toFixed(2)}</span>
+              <span>{formatCurrency(tax)}</span>
             </div>
 
             <hr />
 
             <div className="d-flex justify-content-between fw-bold">
               <span>Total</span>
-              <span className="text-primary fs-5">₹{total.toFixed(2)}</span>
+              <span className="text-primary fs-5">{formatCurrency(total)}</span>
             </div>
 
             <div className="mt-3 p-2 rounded-3 text-center" style={{ background: "#f0fff4", fontSize: "0.8rem" }}>

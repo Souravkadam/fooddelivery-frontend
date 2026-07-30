@@ -1,14 +1,14 @@
 import React, { useState, useContext } from 'react';
 import FoodDisplay from '../../components/FoodDisplay/FoodDisplay';
 import { StoreContext } from '../../context/StoreContext';
+import { getFoodCategories } from '../../util/categoryUtil';
 
 const ExploreFood = () => {
   const [category, setCategory] = useState('All');
   const [searchText, setSearchText] = useState('');
   const { foodList } = useContext(StoreContext);
 
-  // Build dynamic category list from actual food data
-  const allCategories = [...new Set(foodList.map(f => f.category).filter(Boolean))].sort();
+  const allCategories = getFoodCategories(foodList).sort();
 
   return (
     <>

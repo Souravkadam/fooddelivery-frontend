@@ -1,63 +1,23 @@
 import axios from "axios";
-import { API_BASE_URL } from "../../util/contants";
+import { authConfig, endpoint, request } from "../../util/apiRequest";
 
-const CART_URL = `${API_BASE_URL}/cart`;
+const CART_URL = endpoint("/cart");
 
-const authHeader = (token) => ({ Authorization: `Bearer ${token}` });
+export const addToCart = (foodId, token) =>
+  request("Adding to cart", async () =>
+    (await axios.post(CART_URL, { foodId }, authConfig(token))).data
+  );
 
-// Add item to cart
-export const addToCart = async (foodId, token) => {
-  try {
-    const response = await axios.post(
-      CART_URL,
-      { foodId },
-      { headers: authHeader(token) }
-    );
-    return response.data;
-  } catch (error) {
-    console.error("Error adding to cart:", error.response?.data || error);
-    throw error;
-  }
-};
+export const removeQtyFromCart = (foodId, token) =>
+  request("Removing from cart", async () =>
+    (await axios.post(`${CART_URL}/remove`, { foodId }, authConfig(token))).data
+  );
 
-// Remove one quantity from cart
-export const removeQtyFromCart = async (foodId, token) => {
-  try {
-    const response = await axios.post(
-      `${CART_URL}/remove`,
-      { foodId },
-      { headers: authHeader(token) }
-    );
-    return response.data;
-  } catch (error) {
-    console.error("Error removing from cart:", error.response?.data || error);
-    throw error;
-  }
-};
+// Backend returns { id, userId, items: {...} }; items is null for a brand new cart.
+export const getCartData = (token) =>
+  request("Fetching cart", async () =>
+    (await axios.get(CART_URL, authConfig(token))).data.items ?? {}
+  );
 
-// Get cart data — returns the items map { foodId: quantity }
-export const getCartData = async (token) => {
-  try {
-    const response = await axios.get(CART_URL, { headers: authHeader(token) });
-    // BUG FIX 4: backend returns { id, userId, items: {...} }
-    // items can be null if cart is brand new — default to {}
-    return response.data.items ?? {};
-  } catch (error) {
-    console.error("Error fetching cart:", error.response?.data || error);
-    throw error;
-  }
-};
-
-// Clear entire cart
-// BUG FIX 4: backend endpoint is DELETE /api/cart (not /api/cart/clear)
-export const clearCart = async (token) => {
-  try {
-    const response = await axios.delete(CART_URL, {
-      headers: authHeader(token),
-    });
-    return response.data;
-  } catch (error) {
-    console.error("Error clearing cart:", error.response?.data || error);
-    throw error;
-  }
-};
+export const clearCart = (token) =>
+  request("Clearing cart", async () => (await axios.delete(CART_URL, authConfig(token))).data);

@@ -1,14 +1,14 @@
 import React, { useRef, useContext } from 'react';
 import { categories } from '../../assets/assets';
 import { StoreContext } from '../../context/StoreContext';
+import { getFoodCategories, isSameCategory } from '../../util/categoryUtil';
 import './ExploreMenu.css';
 
 const ExploreMenu = ({ category, setCategory }) => {
   const menuRef = useRef(null);
   const { foodList } = useContext(StoreContext);
 
-  // Get all unique categories from actual food data
-  const foodCategories = [...new Set(foodList.map(f => f.category).filter(Boolean))];
+  const foodCategories = getFoodCategories(foodList);
 
   // Build icon map: category name (lowercase) → first food image URL
   const foodImageMap = {};
@@ -26,10 +26,10 @@ const ExploreMenu = ({ category, setCategory }) => {
   // Known ones first (Biryani, Burger, etc.), then extras
   const knownCatNames = categories.map(c => c.category);
   const knownWithFood = knownCatNames.filter(c =>
-    foodCategories.some(fc => fc.toLowerCase() === c.toLowerCase())
+    foodCategories.some(fc => isSameCategory(fc, c))
   );
   const extraCats = foodCategories
-    .filter(fc => !knownCatNames.some(kc => kc.toLowerCase() === fc.toLowerCase()))
+    .filter(fc => !knownCatNames.some(kc => isSameCategory(kc, fc)))
     .sort();
 
   const allItems = [
@@ -42,8 +42,7 @@ const ExploreMenu = ({ category, setCategory }) => {
     return foodImageMap[cat.toLowerCase()] || knownIconMap[cat.toLowerCase()] || null;
   };
 
-  const isActive = (itemCat) =>
-    category?.toLowerCase() === itemCat?.toLowerCase();
+  const isActive = (itemCat) => isSameCategory(category, itemCat);
 
   const scrollLeft = () => menuRef.current?.scrollBy({ left: -200, behavior: 'smooth' });
   const scrollRight = () => menuRef.current?.scrollBy({ left: 200, behavior: 'smooth' });
@@ -68,7 +67,7 @@ const ExploreMenu = ({ category, setCategory }) => {
               className="text-center explore-menu-list-item flex-shrink-0"
               onClick={() =>
                 setCategory(prev =>
-                  prev?.toLowerCase() === item.category?.toLowerCase() ? 'All' : item.category
+                  isSameCategory(prev, item.category) ? 'All' : item.category
                 )
               }
             >

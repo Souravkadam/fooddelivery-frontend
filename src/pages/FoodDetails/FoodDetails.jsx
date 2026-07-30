@@ -4,6 +4,7 @@ import { fetchFoodDetails } from '../../components/service/foodService';
 import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { StoreContext } from '../../context/StoreContext';
+import Spinner from '../../components/common/Spinner';
 
 const FoodDetails = () => {
   const { id } = useParams();
@@ -28,13 +29,7 @@ const FoodDetails = () => {
   }, [id]);
   
 
-  if (loading) return (
-    <div className="text-center py-5">
-      <div className="spinner-border text-primary" role="status">
-        <span className="visually-hidden">Loading...</span>
-      </div>
-    </div>
-  );
+  if (loading) return <Spinner />;
 
   const addToCart = () =>{
     increaseQty(data.id);

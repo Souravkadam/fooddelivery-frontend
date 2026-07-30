@@ -1,6 +1,7 @@
 import React, { useContext } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { StoreContext } from "../../context/StoreContext";
+import { handleImageError } from "../../util/foodImage";
 import "./Fooditem.css";
 
 const Fooditem = ({ name, description, id, imageUrl, price, category }) => {
@@ -27,10 +28,7 @@ const Fooditem = ({ name, description, id, imageUrl, price, category }) => {
               className="food-card-img"
               alt={name}
               loading="lazy"
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.src = "https://placehold.co/400x300/ff6b35/white?text=Food";
-              }}
+              onError={handleImageError("400x300")}
             />
           </Link>
           {category && <span className="food-category-tag">{category}</span>}

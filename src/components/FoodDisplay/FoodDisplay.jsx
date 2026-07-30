@@ -1,13 +1,15 @@
 import React, { useContext } from 'react';
 import { StoreContext } from '../../context/StoreContext';
 import Fooditem from '../Fooditem/Fooditem';
+import EmptyState from '../common/EmptyState';
+import { isSameCategory } from '../../util/categoryUtil';
 
 const FoodDisplay = ({ category, searchText }) => {
   const { foodList, loading } = useContext(StoreContext);
 
   const filteredFoods = foodList.filter(
     food =>
-      (category === 'All' || food.category?.toLowerCase() === category?.toLowerCase()) &&
+      (category === 'All' || isSameCategory(food.category, category)) &&
       food.name.toLowerCase().includes((searchText || '').toLowerCase())
   );
 
@@ -41,16 +43,18 @@ const FoodDisplay = ({ category, searchText }) => {
 
   if (filteredFoods.length === 0) {
     return (
-      <div className="container text-center py-5">
-        <i className="bi bi-search fs-1 text-muted d-block mb-3"></i>
-        <h5 className="text-muted">No food found</h5>
-        <p className="text-muted small">
-          {searchText
-            ? `No results for "${searchText}"`
-            : category !== 'All'
-            ? `No items in "${category}" category yet`
-            : 'No food items available. Check back soon!'}
-        </p>
+      <div className="container">
+        <EmptyState
+          icon="bi-search"
+          title="No food found"
+          description={
+            searchText
+              ? `No results for "${searchText}"`
+              : category !== 'All'
+              ? `No items in "${category}" category yet`
+              : 'No food items available. Check back soon!'
+          }
+        />
       </div>
     );
   }
