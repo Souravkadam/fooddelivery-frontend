@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { StoreContext } from '../../context/StoreContext';
 import { toast } from 'react-toastify';
 import { login } from '../service/authService';
+import { getErrorMessage, logError } from '../../util/errorUtil';
 
 const Login = () => {
   const { setToken, loadCartData } = useContext(StoreContext);
@@ -19,17 +20,22 @@ const Login = () => {
     setLoading(true);
     try {
       const response = await login(data);
-      if (response.status === 200) {
-        setToken(response.data.token);
-        localStorage.setItem('token', response.data.token);
-        await loadCartData(response.data.token);
-        toast.success('Welcome back!');
-        navigate('/');
+      const receivedToken = response.data?.token;
+      if (response.status !== 200 || !receivedToken) {
+        logError('Login:missingToken', { status: response.status });
+        toast.error('Login failed: the server did not return a session. Please try again.');
+        return;
       }
+      setToken(receivedToken);
+      localStorage.setItem('token', receivedToken);
+      await loadCartData(receivedToken);
+      toast.success('Welcome back!');
+      navigate('/');
     } catch (error) {
+      logError('Login.onSubmit', error);
       const msg = error.response?.status === 401
         ? 'Incorrect email or password.'
-        : 'Login failed. Please try again.';
+        : getErrorMessage(error, 'Login failed. Please try again.');
       toast.error(msg);
     } finally {
       setLoading(false);

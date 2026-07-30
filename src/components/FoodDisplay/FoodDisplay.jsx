@@ -3,12 +3,12 @@ import { StoreContext } from '../../context/StoreContext';
 import Fooditem from '../Fooditem/Fooditem';
 
 const FoodDisplay = ({ category, searchText }) => {
-  const { foodList, loading } = useContext(StoreContext);
+  const { foodList, foodListError, loading } = useContext(StoreContext);
 
   const filteredFoods = foodList.filter(
     food =>
       (category === 'All' || food.category?.toLowerCase() === category?.toLowerCase()) &&
-      food.name.toLowerCase().includes((searchText || '').toLowerCase())
+      (food.name || '').toLowerCase().includes((searchText || '').toLowerCase())
   );
 
   if (loading) {
@@ -35,6 +35,18 @@ const FoodDisplay = ({ category, searchText }) => {
             </div>
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (foodListError) {
+    return (
+      <div className="container text-center py-5">
+        <i className="bi bi-wifi-off fs-1 text-danger d-block mb-3"></i>
+        <h5 className="text-muted">{foodListError}</h5>
+        <button className="btn btn-primary mt-3" onClick={() => window.location.reload()}>
+          <i className="bi bi-arrow-clockwise me-1"></i> Retry
+        </button>
       </div>
     );
   }

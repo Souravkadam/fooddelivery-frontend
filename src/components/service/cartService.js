@@ -1,5 +1,6 @@
 import axios from "axios";
 import { API_BASE_URL } from "../../util/contants";
+import { logError } from "../../util/errorUtil";
 
 const CART_URL = `${API_BASE_URL}/cart`;
 
@@ -15,7 +16,7 @@ export const addToCart = async (foodId, token) => {
     );
     return response.data;
   } catch (error) {
-    console.error("Error adding to cart:", error.response?.data || error);
+    logError("addToCart", error);
     throw error;
   }
 };
@@ -30,7 +31,7 @@ export const removeQtyFromCart = async (foodId, token) => {
     );
     return response.data;
   } catch (error) {
-    console.error("Error removing from cart:", error.response?.data || error);
+    logError("removeQtyFromCart", error);
     throw error;
   }
 };
@@ -41,9 +42,9 @@ export const getCartData = async (token) => {
     const response = await axios.get(CART_URL, { headers: authHeader(token) });
     // BUG FIX 4: backend returns { id, userId, items: {...} }
     // items can be null if cart is brand new — default to {}
-    return response.data.items ?? {};
+    return response.data?.items ?? {};
   } catch (error) {
-    console.error("Error fetching cart:", error.response?.data || error);
+    logError("getCartData", error);
     throw error;
   }
 };
@@ -57,7 +58,7 @@ export const clearCart = async (token) => {
     });
     return response.data;
   } catch (error) {
-    console.error("Error clearing cart:", error.response?.data || error);
+    logError("clearCart", error);
     throw error;
   }
 };

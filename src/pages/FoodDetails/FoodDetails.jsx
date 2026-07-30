@@ -4,22 +4,31 @@ import { fetchFoodDetails } from '../../components/service/foodService';
 import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { StoreContext } from '../../context/StoreContext';
+import { getErrorMessage, logError } from '../../util/errorUtil';
 
 const FoodDetails = () => {
   const { id } = useParams();
   const [data, setdata] = useState({});
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const {increaseQty}  = useContext(StoreContext);
   const navigate = useNavigate();
 
   useEffect(() => {
     const loadFoodDetails = async () => {
+      setLoading(true);
       try {
         const foodData = await fetchFoodDetails(id);
         setdata(foodData);
-      } catch (error) {
-        toast.error('Error displaying the food details',error);
+        setError(null);
+      } catch (err) {
+        logError('FoodDetails.loadFoodDetails', err);
+        const message = err.response?.status === 404
+          ? 'This food item no longer exists.'
+          : getErrorMessage(err, 'Could not load the food details.');
+        setError(message);
+        toast.error(message);
       } finally {
         setLoading(false);
       }
@@ -36,10 +45,22 @@ const FoodDetails = () => {
     </div>
   );
 
-  const addToCart = () =>{
-    increaseQty(data.id);
-    navigate('/cart');
-  }
+  if (error) return (
+    <div className="container text-center py-5">
+      <i className="bi bi-exclamation-triangle fs-1 text-warning d-block mb-3"></i>
+      <h5 className="text-muted">{error}</h5>
+      <div className="d-flex gap-2 justify-content-center mt-3">
+        <button className="btn btn-primary" onClick={() => navigate('/explore')}>
+          Browse Menu
+        </button>
+      </div>
+    </div>
+  );
+
+  const addToCart = async () => {
+    const added = await increaseQty(data.id);
+    if (added) navigate('/cart');
+  };
 
   return (
     <section className="py-5">

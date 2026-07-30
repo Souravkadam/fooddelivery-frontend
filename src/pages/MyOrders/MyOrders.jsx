@@ -3,6 +3,8 @@ import { StoreContext } from "../../context/StoreContext";
 import axios from "axios";
 import { assets } from "../../assets/assets";
 import { API_BASE_URL } from "../../util/contants";
+import { getErrorMessage, logError } from "../../util/errorUtil";
+import { toast } from "react-toastify";
 import "./MyOrders.css";
 
 const statusColor = (status) => {
@@ -19,16 +21,21 @@ const MyOrders = () => {
   const { token } = useContext(StoreContext);
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const fetchOrders = async () => {
+  const fetchOrders = async ({ notify = false } = {}) => {
     setLoading(true);
     try {
       const response = await axios.get(`${API_BASE_URL}/orders`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      setData(response.data);
-    } catch (error) {
-      console.error("fetchOrders error:", error.response?.data || error.message);
+      setData(Array.isArray(response.data) ? response.data : []);
+      setError(null);
+    } catch (err) {
+      logError("MyOrders.fetchOrders", err);
+      const message = getErrorMessage(err, "Could not load your orders.");
+      setError(message);
+      if (notify) toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -43,7 +50,11 @@ const MyOrders = () => {
     <div className="container py-5">
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h2 className="mb-0">My Orders</h2>
-        <button className="btn btn-outline-primary btn-sm" onClick={fetchOrders} disabled={loading}>
+        <button
+          className="btn btn-outline-primary btn-sm"
+          onClick={() => fetchOrders({ notify: true })}
+          disabled={loading}
+        >
           <i className="bi bi-arrow-clockwise me-1"></i> Refresh
         </button>
       </div>
@@ -54,6 +65,14 @@ const MyOrders = () => {
             <span className="visually-hidden">Loading...</span>
           </div>
           <p className="mt-3 text-muted">Loading your orders...</p>
+        </div>
+      ) : error ? (
+        <div className="text-center py-5">
+          <i className="bi bi-exclamation-triangle fs-1 text-warning d-block mb-3"></i>
+          <h5 className="text-muted">{error}</h5>
+          <button className="btn btn-primary mt-3" onClick={() => fetchOrders({ notify: true })}>
+            <i className="bi bi-arrow-clockwise me-1"></i> Try again
+          </button>
         </div>
       ) : data.length === 0 ? (
         <div className="text-center py-5">

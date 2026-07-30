@@ -1,12 +1,12 @@
 import React, { useContext, useState } from "react";
 import "./PlaceOrder.css";
-import { assets } from "../../assets/assets";
 import { StoreContext } from "../../context/StoreContext";
 import { calculateCartTotal } from "../../util/CartUtil";
 import axios from "axios";
 import { RAZORPAY_KEY, API_BASE_URL } from "../../util/contants";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import { getErrorMessage, logError } from "../../util/errorUtil";
 
 const authHeader = (token) => ({ Authorization: `Bearer ${token}` });
 
@@ -82,14 +82,18 @@ const PlaceOrder = () => {
       const response = await axios.post(`${API_BASE_URL}/orders/create`, orderData, {
         headers: authHeader(token),
       });
-      if (response.status === 201 && response.data.razorpayOrderId) {
+      if (response.status === 201 && response.data?.razorpayOrderId) {
         initiateRazorPayment(response.data);
       } else {
-        toast.error("Unable to place order. Please try again.");
+        logError("PlaceOrder.createOrder:unexpectedResponse", {
+          status: response.status,
+          data: response.data,
+        });
+        toast.error("Order was created but payment could not be started. Please try again.");
       }
     } catch (error) {
-      toast.error("Unable to place order. Please try again.");
-      console.error(error);
+      logError("PlaceOrder.createOrder", error);
+      toast.error(getErrorMessage(error, "Unable to place order. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -117,7 +121,17 @@ const PlaceOrder = () => {
         },
       },
     };
+    if (!window.Razorpay) {
+      logError("PlaceOrder.initiateRazorPayment", new Error("Razorpay checkout script not loaded"));
+      toast.error("Payment gateway failed to load. Please refresh and try again.");
+      deleteOrder(order.id);
+      return;
+    }
     const razorpay = new window.Razorpay(options);
+    razorpay.on("payment.failed", (response) => {
+      logError("PlaceOrder.razorpay:payment.failed", response?.error);
+      toast.error(response?.error?.description || "Payment failed. Please try another method.");
+    });
     razorpay.open();
   };
 
@@ -137,25 +151,38 @@ const PlaceOrder = () => {
         await clearCartOnServer();
         navigate("/myorders");
       } else {
-        toast.error("Payment verification failed.");
+        logError("PlaceOrder.verifyPayment:unexpectedStatus", { status: response.status });
+        toast.error("We could not confirm your payment. Check My Orders before retrying.");
       }
     } catch (error) {
-      toast.error("Payment failed. Please try again.");
-      console.error(error);
+      logError("PlaceOrder.verifyPayment", error);
+      toast.error(getErrorMessage(
+        error,
+        "Payment verification failed. If you were charged, check My Orders before retrying."
+      ));
     }
   };
 
   const deleteOrder = async (orderId) => {
     try {
       await axios.delete(`${API_BASE_URL}/orders/${orderId}`, { headers: authHeader(token) });
-    } catch (e) { console.error(e); }
+    } catch (error) {
+      logError("PlaceOrder.deleteOrder", error);
+      toast.warn("The cancelled order could not be removed. It may still appear in My Orders.");
+    }
   };
 
+  // Local cart is cleared regardless: the order is already paid for, so keeping
+  // the items would let the user pay twice.
   const clearCartOnServer = async () => {
     try {
       await axios.delete(`${API_BASE_URL}/cart`, { headers: authHeader(token) });
+    } catch (error) {
+      logError("PlaceOrder.clearCartOnServer", error);
+      toast.warn("Your cart could not be cleared on the server. Refresh if old items reappear.");
+    } finally {
       setQuantities({});
-    } catch (e) { console.error(e); }
+    }
   };
 
   const cartItems = foodList.filter(food => quantities[food.id] > 0);

@@ -1,7 +1,8 @@
 export const calculateCartTotal = (cartItems, quantities)=>{
 
-  const subtotal = cartItems.reduce(
-    (acc, food) => acc + food.price * quantities[food.id],
+  // Missing/invalid quantities or prices would silently poison the total with NaN
+  const subtotal = (cartItems || []).reduce(
+    (acc, food) => acc + (Number(food?.price) || 0) * (Number(quantities?.[food?.id]) || 0),
     0
   );
 
