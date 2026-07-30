@@ -14,6 +14,7 @@ import Login from './components/Login/Login';
 import Register from './components/Register/Register';
 import MyOrders from './pages/MyOrders/MyOrders';
 import { StoreContext } from './context/StoreContext';
+import ErrorBoundary from './components/ErrorBoundary/ErrorBoundary';
 
 const App = () => {
   const { token } = useContext(StoreContext);
@@ -23,17 +24,19 @@ const App = () => {
       <Menubar />
       <ToastContainer position="top-right" autoClose={3000} />
       <main className="flex-grow-1">
-        <Routes>
-          <Route path='/'          element={<Home />} />
-          <Route path='/contact'   element={<Contact />} />
-          <Route path='/explore'   element={<ExploreFood />} />
-          <Route path='/food/:id'  element={<FoodDetails />} />
-          <Route path='/cart'      element={<Cart />} />
-          <Route path='/order'     element={token ? <PlaceOrder /> : <Login />} />
-          <Route path='/register'  element={token ? <Home /> : <Register />} />
-          <Route path='/login'     element={token ? <Home /> : <Login />} />
-          <Route path='/myorders'  element={token ? <MyOrders /> : <Login />} />
-        </Routes>
+        <ErrorBoundary>
+          <Routes>
+            <Route path='/'          element={<Home />} />
+            <Route path='/contact'   element={<Contact />} />
+            <Route path='/explore'   element={<ExploreFood />} />
+            <Route path='/food/:id'  element={<FoodDetails />} />
+            <Route path='/cart'      element={<Cart />} />
+            <Route path='/order'     element={token ? <PlaceOrder /> : <Login />} />
+            <Route path='/register'  element={token ? <Home /> : <Register />} />
+            <Route path='/login'     element={token ? <Home /> : <Login />} />
+            <Route path='/myorders'  element={token ? <MyOrders /> : <Login />} />
+          </Routes>
+        </ErrorBoundary>
       </main>
       <Footer />
     </div>

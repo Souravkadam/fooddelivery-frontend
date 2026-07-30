@@ -3,6 +3,7 @@ import './Register.css';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { registerUser } from '../service/authService';
+import { getErrorMessage, logError } from '../../util/errorUtil';
 
 const Register = () => {
   const navigate = useNavigate();
@@ -21,13 +22,16 @@ const Register = () => {
     setLoading(true);
     try {
       const response = await registerUser(data);
-      if (response.status === 201) {
+      if (response.status === 201 || response.status === 200) {
         toast.success('Account created! Please sign in.');
         navigate('/login');
+      } else {
+        logError('Register:unexpectedStatus', { status: response.status });
+        toast.error('Registration did not complete. Please try again.');
       }
     } catch (error) {
-      const msg = error.response?.data?.message || 'Registration failed. Please try again.';
-      toast.error(msg);
+      logError('Register.onSubmit', error);
+      toast.error(getErrorMessage(error, 'Registration failed. Please try again.'));
     } finally {
       setLoading(false);
     }

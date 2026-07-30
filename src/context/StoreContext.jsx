@@ -4,6 +4,7 @@ import { fetchFoodList } from "../components/service/foodService";
 import { addToCart, getCartData, removeQtyFromCart } from "../components/service/cartService";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { getErrorMessage, logError } from "../util/errorUtil";
 
 export const StoreContext = createContext(null);
 
@@ -13,6 +14,7 @@ export const StoreContextProvider = (props) => {
     const [quantities, setQuantities] = useState({});
     const [token, setToken]           = useState("");
     const [loading, setLoading]       = useState(true);
+    const [foodListError, setFoodListError] = useState(null);
 
     const setTokenRef = useRef(setToken);
     setTokenRef.current = setToken;
@@ -38,40 +40,53 @@ export const StoreContextProvider = (props) => {
         return () => axios.interceptors.response.eject(interceptor);
     }, []);
 
+    // Non-throwing: a failed cart load must not break login or app startup.
+    // Returns true on success so callers can react.
     const loadCartData = async (tkn) => {
         try {
             const items = await getCartData(tkn);
             setQuantities(items || {});
-        } catch {
-            // cart load failure is non-fatal — user can still browse
+            return true;
+        } catch (error) {
+            logError("loadCartData", error);
+            toast.warn(getErrorMessage(error, "Could not load your cart. Some items may be missing."), {
+                toastId: "cart-load-failed"
+            });
+            return false;
         }
     };
 
     const increaseQty = async (foodId) => {
         if (!token) {
             toast.info("Please login to add items to cart.", { toastId: "login-prompt" });
-            return;
+            return false;
         }
         setQuantities(prev => ({ ...prev, [foodId]: (prev[foodId] || 0) + 1 }));
         try {
             await addToCart(foodId, token);
-        } catch {
+            return true;
+        } catch (error) {
             setQuantities(prev => ({ ...prev, [foodId]: Math.max((prev[foodId] || 1) - 1, 0) }));
-            toast.error("Failed to add item. Please try again.");
+            logError("increaseQty", error);
+            toast.error(getErrorMessage(error, "Failed to add item. Please try again."));
+            return false;
         }
     };
 
     const decreaseQty = async (foodId) => {
-        if (!token) return;
+        if (!token) return false;
         setQuantities(prev => ({
             ...prev,
             [foodId]: prev[foodId] > 0 ? prev[foodId] - 1 : 0
         }));
         try {
             await removeQtyFromCart(foodId, token);
-        } catch {
+            return true;
+        } catch (error) {
             setQuantities(prev => ({ ...prev, [foodId]: (prev[foodId] || 0) + 1 }));
-            toast.error("Failed to update cart. Please try again.");
+            logError("decreaseQty", error);
+            toast.error(getErrorMessage(error, "Failed to update cart. Please try again."));
+            return false;
         }
     };
 
@@ -89,8 +104,12 @@ export const StoreContextProvider = (props) => {
             try {
                 const data = await fetchFoodList();
                 setFoodList(data || []);
-            } catch {
-                toast.error("Failed to load food menu. Please refresh.");
+                setFoodListError(null);
+            } catch (error) {
+                logError("fetchFoodList", error);
+                const message = getErrorMessage(error, "Failed to load food menu. Please refresh.");
+                setFoodListError(message);
+                toast.error(message);
             } finally {
                 setLoading(false);
             }
@@ -107,6 +126,7 @@ export const StoreContextProvider = (props) => {
     return (
         <StoreContext.Provider value={{
             foodList,
+            foodListError,
             loading,
             increaseQty,
             decreaseQty,
