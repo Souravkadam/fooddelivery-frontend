@@ -1,6 +1,5 @@
 import React, { useContext, useState } from "react";
 import "./PlaceOrder.css";
-import { assets } from "../../assets/assets";
 import { StoreContext } from "../../context/StoreContext";
 import { calculateCartTotal } from "../../util/CartUtil";
 import axios from "axios";
@@ -9,6 +8,11 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
 const authHeader = (token) => ({ Authorization: `Bearer ${token}` });
+
+const MAX_NAME = 60;
+const MAX_EMAIL = 254;
+const MAX_ADDRESS = 200;
+const NAME_PATTERN = /^[a-zA-Z][a-zA-Z\s'.-]{0,59}$/;
 
 const INDIAN_STATES = [
   "Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh",
@@ -39,14 +43,20 @@ const PlaceOrder = () => {
   const validate = () => {
     const e = {};
     if (!data.firstName.trim())  e.firstName   = "First name is required";
+    else if (!NAME_PATTERN.test(data.firstName.trim())) e.firstName = "Enter a valid first name";
     if (!data.lastName.trim())   e.lastName    = "Last name is required";
+    else if (!NAME_PATTERN.test(data.lastName.trim())) e.lastName = "Enter a valid last name";
     if (!data.email.trim())      e.email       = "Email is required";
-    else if (!/\S+@\S+\.\S+/.test(data.email)) e.email = "Enter a valid email";
+    else if (data.email.trim().length > MAX_EMAIL) e.email = `Email must be at most ${MAX_EMAIL} characters`;
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email.trim())) e.email = "Enter a valid email";
     if (!data.phoneNumber.trim()) e.phoneNumber = "Phone number is required";
     else if (!/^[0-9]{10}$/.test(data.phoneNumber)) e.phoneNumber = "Enter a valid 10-digit number";
     if (!data.address.trim())    e.address     = "Address is required";
+    else if (data.address.trim().length > MAX_ADDRESS) e.address = `Address must be at most ${MAX_ADDRESS} characters`;
     if (!data.state)             e.state       = "Please select a state";
+    else if (!INDIAN_STATES.includes(data.state)) e.state = "Please select a state";
     if (!data.city.trim())       e.city        = "City is required";
+    else if (!NAME_PATTERN.test(data.city.trim())) e.city = "Enter a valid city";
     if (!data.zip.trim())        e.zip         = "ZIP code is required";
     else if (!/^[0-9]{6}$/.test(data.zip)) e.zip = "Enter a valid 6-digit ZIP";
     setErrors(e);
@@ -59,12 +69,16 @@ const PlaceOrder = () => {
       toast.error("Please fix the errors before continuing.");
       return;
     }
+    if (!RAZORPAY_KEY) {
+      toast.error("Payments are not configured. Please try again later.");
+      return;
+    }
     setLoading(true);
 
     const orderData = {
-      userAddress: `${data.firstName} ${data.lastName}, ${data.address}, ${data.city}, ${data.state} - ${data.zip}`,
+      userAddress: `${data.firstName.trim()} ${data.lastName.trim()}, ${data.address.trim()}, ${data.city.trim()}, ${data.state} - ${data.zip}`,
       phoneNumber: data.phoneNumber,
-      email: data.email,
+      email: data.email.trim(),
       orderedItems: cartItems.map(item => ({
         foodId: item.id,
         quantities: quantities[item.id] ?? 1,
@@ -89,7 +103,7 @@ const PlaceOrder = () => {
       }
     } catch (error) {
       toast.error("Unable to place order. Please try again.");
-      console.error(error);
+      console.error("createOrder error:", error.message);
     } finally {
       setLoading(false);
     }
@@ -141,21 +155,21 @@ const PlaceOrder = () => {
       }
     } catch (error) {
       toast.error("Payment failed. Please try again.");
-      console.error(error);
+      console.error("verifyPayment error:", error.message);
     }
   };
 
   const deleteOrder = async (orderId) => {
     try {
       await axios.delete(`${API_BASE_URL}/orders/${orderId}`, { headers: authHeader(token) });
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error("deleteOrder error:", e.message); }
   };
 
   const clearCartOnServer = async () => {
     try {
       await axios.delete(`${API_BASE_URL}/cart`, { headers: authHeader(token) });
       setQuantities({});
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error("clearCart error:", e.message); }
   };
 
   const cartItems = foodList.filter(food => quantities[food.id] > 0);
@@ -212,6 +226,7 @@ const PlaceOrder = () => {
                     name="firstName"
                     value={data.firstName}
                     onChange={onChange}
+                    maxLength={MAX_NAME}
                   />
                   {errors.firstName && <div className="invalid-feedback">{errors.firstName}</div>}
                 </div>
@@ -225,6 +240,7 @@ const PlaceOrder = () => {
                     name="lastName"
                     value={data.lastName}
                     onChange={onChange}
+                    maxLength={MAX_NAME}
                   />
                   {errors.lastName && <div className="invalid-feedback">{errors.lastName}</div>}
                 </div>
@@ -241,6 +257,7 @@ const PlaceOrder = () => {
                       name="email"
                       value={data.email}
                       onChange={onChange}
+                      maxLength={MAX_EMAIL}
                     />
                     {errors.email && <div className="invalid-feedback">{errors.email}</div>}
                   </div>
@@ -276,6 +293,7 @@ const PlaceOrder = () => {
                       name="address"
                       value={data.address}
                       onChange={onChange}
+                      maxLength={MAX_ADDRESS}
                     />
                     {errors.address && <div className="invalid-feedback">{errors.address}</div>}
                   </div>
@@ -306,6 +324,7 @@ const PlaceOrder = () => {
                     name="city"
                     value={data.city}
                     onChange={onChange}
+                    maxLength={MAX_NAME}
                   />
                   {errors.city && <div className="invalid-feedback">{errors.city}</div>}
                 </div>
