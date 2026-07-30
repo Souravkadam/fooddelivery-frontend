@@ -47,32 +47,33 @@ export const StoreContextProvider = (props) => {
         }
     };
 
+    const shiftQty = (foodId, delta) => setQuantities(prev => ({
+        ...prev,
+        [foodId]: Math.max((prev[foodId] || 0) + delta, 0)
+    }));
+
+    // Applies the quantity change optimistically and rolls it back if the server rejects it.
+    const syncQty = async (foodId, delta, sync, errorMessage) => {
+        shiftQty(foodId, delta);
+        try {
+            await sync(foodId, token);
+        } catch {
+            shiftQty(foodId, -delta);
+            toast.error(errorMessage);
+        }
+    };
+
     const increaseQty = async (foodId) => {
         if (!token) {
             toast.info("Please login to add items to cart.", { toastId: "login-prompt" });
             return;
         }
-        setQuantities(prev => ({ ...prev, [foodId]: (prev[foodId] || 0) + 1 }));
-        try {
-            await addToCart(foodId, token);
-        } catch {
-            setQuantities(prev => ({ ...prev, [foodId]: Math.max((prev[foodId] || 1) - 1, 0) }));
-            toast.error("Failed to add item. Please try again.");
-        }
+        await syncQty(foodId, 1, addToCart, "Failed to add item. Please try again.");
     };
 
     const decreaseQty = async (foodId) => {
         if (!token) return;
-        setQuantities(prev => ({
-            ...prev,
-            [foodId]: prev[foodId] > 0 ? prev[foodId] - 1 : 0
-        }));
-        try {
-            await removeQtyFromCart(foodId, token);
-        } catch {
-            setQuantities(prev => ({ ...prev, [foodId]: (prev[foodId] || 0) + 1 }));
-            toast.error("Failed to update cart. Please try again.");
-        }
+        await syncQty(foodId, -1, removeQtyFromCart, "Failed to update cart. Please try again.");
     };
 
     const removeFromCart = (foodId) => {

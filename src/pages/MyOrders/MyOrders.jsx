@@ -1,8 +1,9 @@
 import React, { useContext, useEffect, useState } from "react";
 import { StoreContext } from "../../context/StoreContext";
-import axios from "axios";
 import { assets } from "../../assets/assets";
-import { API_BASE_URL } from "../../util/contants";
+import { fetchOrders } from "../../components/service/orderService";
+import Spinner from "../../components/common/Spinner";
+import EmptyState from "../../components/common/EmptyState";
 import "./MyOrders.css";
 
 const statusColor = (status) => {
@@ -20,22 +21,17 @@ const MyOrders = () => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchOrders = async () => {
+  const loadOrders = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(`${API_BASE_URL}/orders`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setData(response.data);
-    } catch (error) {
-      console.error("fetchOrders error:", error.response?.data || error.message);
-    } finally {
+      setData(await fetchOrders(token));
+    } catch { /* the service layer already logs the failure */ } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (token) fetchOrders();
+    if (token) loadOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -43,24 +39,20 @@ const MyOrders = () => {
     <div className="container py-5">
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h2 className="mb-0">My Orders</h2>
-        <button className="btn btn-outline-primary btn-sm" onClick={fetchOrders} disabled={loading}>
+        <button className="btn btn-outline-primary btn-sm" onClick={loadOrders} disabled={loading}>
           <i className="bi bi-arrow-clockwise me-1"></i> Refresh
         </button>
       </div>
 
       {loading ? (
-        <div className="text-center py-5">
-          <div className="spinner-border text-primary" role="status">
-            <span className="visually-hidden">Loading...</span>
-          </div>
-          <p className="mt-3 text-muted">Loading your orders...</p>
-        </div>
+        <Spinner message="Loading your orders..." />
       ) : data.length === 0 ? (
-        <div className="text-center py-5">
-          <img src={assets.delivery} alt="no orders" height={80} width={80} className="mb-3 opacity-50" />
-          <h5 className="text-muted">No orders yet</h5>
-          <p className="text-muted">Your order history will appear here.</p>
-        </div>
+        <EmptyState
+          image={assets.delivery}
+          title="No orders yet"
+          description="Your order history will appear here."
+          descriptionClass="text-muted"
+        />
       ) : (
         <div className="row g-4">
           {data.map((order, index) => (

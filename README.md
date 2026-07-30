@@ -36,10 +36,20 @@ Frontend/
 │   │   ├── Footer/                # Footer
 │   │   ├── Login/                 # Login modal
 │   │   ├── Register/              # Register page
+│   │   ├── common/                # Shared UI building blocks
+│   │   │   ├── AuthCard.jsx       # Login / Register card shell + styles
+│   │   │   ├── AuthField.jsx      # Auth input (with password visibility toggle)
+│   │   │   ├── ValidatedField.jsx # Bootstrap input/select with validation state
+│   │   │   ├── Spinner.jsx        # Loading spinner
+│   │   │   └── EmptyState.jsx     # Empty / no-results placeholder
 │   │   └── service/
 │   │       ├── authService.js     # Login & Register API calls
 │   │       ├── foodService.js     # Food listing API calls
-│   │       └── cartService.js     # Cart API calls
+│   │       ├── cartService.js     # Cart API calls
+│   │       └── orderService.js    # Order & payment API calls
+│   ├── hooks/
+│   │   ├── useCartSummary.js      # Cart items + price breakdown
+│   │   └── useFormState.js        # Form values with per-field errors
 │   ├── context/
 │   │   └── StoreContext.jsx       # Global state — cart, token, food list
 │   ├── pages/
@@ -52,7 +62,11 @@ Frontend/
 │   │   └── Contact/               # Contact page
 │   ├── util/
 │   │   ├── contants.js            # Reads API URL from env
-│   │   └── CartUtil.js            # Cart total calculation
+│   │   ├── apiRequest.js          # Endpoint builder, auth headers, error logging
+│   │   ├── CartUtil.js            # Cart total calculation
+│   │   ├── categoryUtil.js        # Category list + case-insensitive compare
+│   │   ├── format.js              # Currency formatting
+│   │   └── foodImage.js           # Image fallback placeholders
 │   ├── App.jsx                    # Routes
 │   ├── main.jsx                   # Entry point
 │   └── index.css

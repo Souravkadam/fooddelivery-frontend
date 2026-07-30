@@ -4,6 +4,12 @@ import { assets } from "../../assets/assets";
 import { Link, useNavigate } from "react-router-dom";
 import { StoreContext } from "../../context/StoreContext";
 
+const NAV_LINKS = [
+  { key: "home", label: "Home", to: "/" },
+  { key: "explore", label: "Explore", to: "/explore" },
+  { key: "contact", label: "Contact", to: "/contact" },
+];
+
 const Menubar = () => {
   const [active, setActive] = useState("home");
   const { quantities, token, setToken, setQuantities } = useContext(StoreContext);
@@ -38,33 +44,17 @@ const Menubar = () => {
 
         <div className="collapse navbar-collapse" id="navbarMain">
           <ul className="navbar-nav me-auto mb-2 mb-lg-0">
-            <li className="nav-item">
-              <Link
-                className={`nav-link ${active === "home" ? "active fw-semibold" : ""}`}
-                to="/"
-                onClick={() => setActive("home")}
-              >
-                Home
-              </Link>
-            </li>
-            <li className="nav-item">
-              <Link
-                className={`nav-link ${active === "explore" ? "active fw-semibold" : ""}`}
-                to="/explore"
-                onClick={() => setActive("explore")}
-              >
-                Explore
-              </Link>
-            </li>
-            <li className="nav-item">
-              <Link
-                className={`nav-link ${active === "contact" ? "active fw-semibold" : ""}`}
-                to="/contact"
-                onClick={() => setActive("contact")}
-              >
-                Contact
-              </Link>
-            </li>
+            {NAV_LINKS.map(({ key, label, to }) => (
+              <li className="nav-item" key={key}>
+                <Link
+                  className={`nav-link ${active === key ? "active fw-semibold" : ""}`}
+                  to={to}
+                  onClick={() => setActive(key)}
+                >
+                  {label}
+                </Link>
+              </li>
+            ))}
           </ul>
 
           <div className="d-flex align-items-center gap-3">

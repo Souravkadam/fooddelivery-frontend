@@ -2,13 +2,14 @@ import React, { useContext } from 'react';
 import './Cart.css';
 import { StoreContext } from '../../context/StoreContext';
 import { Link, useNavigate } from 'react-router-dom';
-import { calculateCartTotal } from '../../util/CartUtil';
+import { useCartSummary } from '../../hooks/useCartSummary';
+import { formatCurrency } from '../../util/format';
+import { handleImageError } from '../../util/foodImage';
 
 const Cart = () => {
   const navigate = useNavigate();
-  const { foodList, increaseQty, decreaseQty, quantities, removeFromCart } = useContext(StoreContext);
-  const cartItems = foodList.filter(food => quantities[food.id] > 0);
-  const { subtotal, shipping, tax, total } = calculateCartTotal(cartItems, quantities);
+  const { increaseQty, decreaseQty, removeFromCart } = useContext(StoreContext);
+  const { cartItems, quantities, subtotal, shipping, tax, total } = useCartSummary();
 
   if (cartItems.length === 0) {
     return (
@@ -46,7 +47,7 @@ const Cart = () => {
                     src={food.imageUrl}
                     alt={food.name}
                     className="cart-item-img"
-                    onError={(e) => { e.target.src = "https://placehold.co/72x72/ff6b35/white?text=Food"; }}
+                    onError={handleImageError("72x72")}
                   />
                   <div className="flex-grow-1">
                     <h6 className="fw-bold mb-0">{food.name}</h6>
@@ -71,7 +72,7 @@ const Cart = () => {
                   </div>
 
                   <div className="text-end ms-2" style={{ minWidth: 70 }}>
-                    <div className="fw-bold">₹{(food.price * quantities[food.id]).toFixed(2)}</div>
+                    <div className="fw-bold">{formatCurrency(food.price * quantities[food.id])}</div>
                     <button
                       className="btn btn-link text-danger p-0 mt-1"
                       style={{ fontSize: '0.8rem' }}
@@ -98,24 +99,24 @@ const Cart = () => {
 
             <div className="summary-row">
               <span className="text-muted">Subtotal ({cartItems.length} items)</span>
-              <span>₹{subtotal.toFixed(2)}</span>
+              <span>{formatCurrency(subtotal)}</span>
             </div>
             <div className="summary-row">
               <span className="text-muted">Delivery fee</span>
               <span className={subtotal === 0 ? "text-muted" : "text-success fw-semibold"}>
-                {subtotal === 0 ? "₹0.00" : `₹${shipping.toFixed(2)}`}
+                {formatCurrency(shipping)}
               </span>
             </div>
             <div className="summary-row">
               <span className="text-muted">Tax (10%)</span>
-              <span>₹{tax.toFixed(2)}</span>
+              <span>{formatCurrency(tax)}</span>
             </div>
 
             <hr />
 
             <div className="summary-row summary-total">
               <span>Total</span>
-              <span>₹{total.toFixed(2)}</span>
+              <span>{formatCurrency(total)}</span>
             </div>
 
             <button

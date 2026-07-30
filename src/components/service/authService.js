@@ -1,12 +1,6 @@
 import axios from "axios";
-import { API_BASE_URL } from "../../util/contants";
+import { endpoint } from "../../util/apiRequest";
 
-export const registerUser = async (data) => {
-  const response = await axios.post(`${API_BASE_URL}/register`, data);
-  return response;
-};
+export const registerUser = (data) => axios.post(endpoint("/register"), data);
 
-export const login = async (data) => {
-  const response = await axios.post(`${API_BASE_URL}/login`, data);
-  return response;
-};
+export const login = (data) => axios.post(endpoint("/login"), data);
